@@ -4,25 +4,17 @@ const PORT = 8088;
 
 app.use(express.json());
 
-async function validarDados(pNome, pNotas) {
+async function validaNumeros(numeros) {
     try {
-        if (!pNome) {
-            throw new Error('O nome do aluno é obrigatório!');
+        if (!Array.isArray(numeros) || numeros.length === 0) {
+            throw new Error("Envie uma array que contenha numeros!!");
         }
-
-        if (!Array.isArray(pNotas) || pNotas.length === 0) {
-            throw new Error('As notas devem ser enviadas em um array e não podem estar vazias!');
+        const invalidos = numeros.filter(num => isNaN(num));
+        if (invalidos.length > 0) {
+            throw new Error(`Valores invalidos: ${invalidos.join(", ")}`);
         }
-
-        const notasNumericas = pNotas.map(Number);
-
-        for (let i = 0; i < notasNumericas.length; i++) {
-            if (isNaN(notasNumericas[i])) {
-                throw new Error('Todas as notas devem ser numéricas!');
-            }
-        }
-        return { nome: pNome, notas: notasNumericas };
-
+        const numerosConvertidos = numeros.map(num => parseFloat(num));
+        return numerosConvertidos;
 
     } catch (error) {
         throw new Error(error.message);
@@ -30,49 +22,30 @@ async function validarDados(pNome, pNotas) {
 }
 
 
-function calcularMedia(pNotas) {
+async function somarNumeros(numeros) {
     try {
-        let soma = 0;
-        for (let i = 0; i < pNotas.length; i++) {
-            soma += pNotas[i];
-        }
-        const media = soma / pNotas.length;
-        return media;
+        const numerosValidados = await validaNumeros(numeros);
+
+        const soma = numerosValidados.reduce((acumulador, valorAtual) => acumulador + valorAtual, 0);
+        return soma;
     } catch (error) {
-        throw new Error(`Erro ao calcular média: ${error.message}`);
+        throw new Error(`Erro ao calcular a soma: ${error.message}`);
     }
 }
 
 
-async function verificarSituacao(pMedia) {
+app.post('/soma', async (req, res) => {
     try {
-        if (pMedia >= 6) {
-            return "Aprovado";
-        } else {
-            return "Reprovado";
-        }
+        const { numeros } = req.body;
+
+        const resultado = await somarNumeros(numeros);
+        res.status(201).json({ message: `A soma dos números ${numeros.join(", ")} é: `, resultado: resultado });
     } catch (error) {
-        throw new Error(`Erro ao solicitar situação do aluno ${error.message}`);
-
-    }
-}
-
-app.post('/alunos', async (req, res) => {
-    try {
-        const { nome, notas } = req.body;
-        const { nome: nomeValido, notas: notasValidas } = await validarDados(nome, notas);
-        const media = await calcularMedia(notasValidas);
-        const situacao = await verificarSituacao(media);
-
-        return res.status(201).json({ nome: nome, media: parseFloat(media.toFixed(2)), situacao: situacao, message: `Média de ${nome} calculada com sucesso.` });
-
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'Ocorreu um erro ao processar a solicitação', errorMessage: error.message });
+        console.error(error)
+        res.status(500).json({ message: 'Ocorreu um erro ao processar a solicitação.', erro: error.message });
     }
 });
 
-
 app.listen(PORT, () => {
-    console.log(`Servidor rodando na porta http://localhost:${PORT}`);
+    console.log(`Servidor rodando na porta http://localhost:${PORT}`)
 });
